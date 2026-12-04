@@ -2926,6 +2926,30 @@ Returns the selected project root directory or nil if cancelled."
         '( (if (executable-find "fdfind" 'remote) "fdfind" "fd")
            "--full-path --hidden --exclude .git --type file --color=never"))
 
+  (defun mo--consult-fd-skip-search-dir (make-builder paths)
+    "Call MAKE-BUILDER with PATHS and make its patterns skip the search directory.
+Each regexp pattern first skips as many characters as the symlink-resolved
+`default-directory' has, so it only matches the part of a path below it."
+    (let ((builder (funcall make-builder paths))
+          (skip (format "^.{%d}.*"
+                        (1- (length (file-name-as-directory
+                                     (file-local-name
+                                      (file-truename default-directory))))))))
+      (lambda (input)
+        (pcase-let ((`(,cmd . ,hl) (funcall builder input)))
+          (unless (seq-intersection cmd '( "-F" "--fixed-strings" "-g" "--glob"))
+            (setq cmd (cl-loop for prev = nil then arg
+                               for arg in cmd
+                               collect (if (equal prev "--and")
+                                           (format "%s(?:%s)" skip arg)
+                                         arg))))
+          (and cmd (cons cmd hl))))))
+
+  ;; Match fd patterns only against the part of the path below the searched
+  ;; directory
+  (advice-add #'consult--fd-make-builder :around
+              #'mo--consult-fd-skip-search-dir)
+
   ;; Don't preview tramp files, as remote access might hang Emacs. The first
   ;; regexp matches any tramp method except "sudo", which is still local
   (setq consult-preview-excluded-files
