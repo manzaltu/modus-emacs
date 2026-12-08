@@ -3685,6 +3685,12 @@ leaving the heading outside of the visible region."
         (user-error "There is not current branch"))))
   (setq magit-diff-refine-hunk 'all)
   (setq magit-delete-by-moving-to-trash nil)
+  ;; Tint file headings blue so they stand out from hunk headings
+  (custom-theme-set-faces
+   'user
+   '( magit-diff-file-heading
+      ( ( ( ( background dark)) :background "#34536c")
+        ( t :background "#bacade"))))
   ;; Save uncommitted changes to work-in-progress refs
   (magit-wip-mode 1))
 
