@@ -6079,6 +6079,7 @@ a program instead of a shell, send C-r to the terminal."
     claude-emacs-annotate-thread-goto-source)
   :custom
   ( claude-emacs-annotate-directory (mo-cache-path "claude-emacs-annotate/"))
+  ( claude-emacs-annotate-inline-fill-column 100)
   :config
   (claude-emacs-annotate-global-mode 1))
 
