@@ -2279,12 +2279,12 @@ Used for preventing recursion when recording new jumps.")
 ;; Init orderless for advanced (e.g. fuzzy) completion styles
 (use-package orderless
   :demand t
-  :functions orderless-escapable-split-on-space
+  :functions orderless-escapable-split
   :config
   ;; Set matching style to regexp and literal
   :custom
   ( orderless-matching-styles '( orderless-regexp orderless-literal))
-  ( orderless-component-separator #'orderless-escapable-split-on-space)
+  ( orderless-component-separator #'orderless-escapable-split)
   ( completion-styles '( orderless basic))
   :config
   (setq completion-category-defaults nil)
