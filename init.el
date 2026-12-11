@@ -3774,10 +3774,22 @@ leaving the heading outside of the visible region."
 ;; Init forge for working with git forges (e.g. Github, Gitlab)
 (use-package forge
   :after magit
+  :demand t
   :defines ( forge-add-default-bindings
              forge-status-buffer-default-topic-filters
              forge-list-buffer-default-topic-filters)
-  :functions forge--topics-spec
+  :functions ( forge--topics-spec
+               forge-get-pullreq
+               forge-get-repository
+               forge-sql1
+               forge-topic-setup-buffer
+               magit-branch-at-point
+               magit-get-current-branch
+               magit-split-branch-name)
+  :general
+  ( :keymaps 'mo-quick-menu-map
+    :prefix "g"
+    "p" #'mo-forge-visit-branch-pullreq)
   :init
   ;; Disable default key bindings before forge is loaded, as evil-collection
   ;; sets its own key bindings
@@ -3787,7 +3799,27 @@ leaving the heading outside of the visible region."
   ( forge-status-buffer-default-topic-filters
     (forge--topics-spec :active nil :state 'open :order 'newest))
   ( forge-list-buffer-default-topic-filters
-    (forge--topics-spec :active nil :state 'open :order 'newest)))
+    (forge--topics-spec :active nil :state 'open :order 'newest))
+  :config
+  (defun mo-forge-visit-branch-pullreq ()
+    "Visit the pull-request of the branch at point, or of the current branch.
+Pick the newest pull-request in the forge database whose head is that
+branch in the same repository."
+    (interactive)
+    (let* ((branch (or (magit-branch-at-point)
+                       (magit-get-current-branch)
+                       (user-error "No branch at point or checked out")))
+           (id (forge-sql1 [ :select id :from pullreq
+                             :where (and (= repository $s1)
+                                         (= head-ref $s2)
+                                         (isnull cross-repo-p))
+                             :order-by [(desc number)]]
+                           (oref (forge-get-repository :tracked) id)
+                           (cdr (magit-split-branch-name branch)))))
+      (unless id
+        (user-error "No pull-request for %s in the forge database \
+\(`forge-pull' updates it)" branch))
+      (forge-topic-setup-buffer (forge-get-pullreq id)))))
 
 ;; Init ghub for working with various git forges
 (use-package ghub
