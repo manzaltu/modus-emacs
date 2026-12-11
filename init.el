@@ -937,6 +937,18 @@ Return nil if the current tab is not associated with an open project."
       (when (file-directory-p root)
         (file-name-as-directory root))))
 
+  (defun mo--project-tab-foreign-buffer-p ()
+    "Return non-nil if the current buffer is outside the current tab's project."
+    (when-let* ((tab (assq 'current-tab (frame-parameter nil 'tabs)))
+                ((alist-get 'explicit-name tab))
+                (root (car (rassoc (alist-get 'name tab) mo--project-tabs)))
+                (dir default-directory))
+      ;; Expand only local "~" directories, as remote ones start with "/"
+      (not (string-prefix-p (concat root "/")
+                            (if (string-prefix-p "/" dir)
+                                dir
+                              (expand-file-name dir))))))
+
   (defmacro mo-with-project-tab-scope (&rest body)
     "Evaluate BODY with `default-directory' set to the current tab's project root.
 If the current tab is not associated with an open project, evaluate BODY
@@ -969,7 +981,9 @@ If the project is already open in a tab, jump to that tab instead."
               (setq mo--project-tabs
                     (cl-delete tab-name mo--project-tabs :key #'cdr :test #'equal))
               (setf (alist-get project-key mo--project-tabs nil nil #'equal)
-                    tab-name))))
+                    tab-name)
+              ;; Refresh the project marker of windows already showing buffers
+              (force-mode-line-update t))))
       (quit
        (tab-bar-close-tab))))
 
@@ -1093,6 +1107,23 @@ If universal ARG is set, exclude the pattern."
                                   (butlast (default-value 'mode-line-format) 2)
                                   (list 'mo-lsp-mode-mode-line)
                                   (last (default-value 'mode-line-format) 2)))
+
+  (defvar mo-project-tab-mode-line
+    '( :eval (when (and (not (window-parameter nil 'window-side))
+                        (mo--project-tab-foreign-buffer-p))
+               (propertize " ⊘" 'face 'warning 'help-echo "Not in this tab's project")))
+    "Mode line marker for buffers outside the current tab's project.
+Buffers in side windows, such as popups, are not marked.")
+
+  ;; Needed for displaying in `mode-line-format'
+  (put 'mo-project-tab-mode-line 'risky-local-variable t)
+
+  ;; Mark buffers outside the current tab's project after the buffer name
+  (setq-default mode-line-format
+                (cl-loop for element in (default-value 'mode-line-format)
+                         collect element
+                         when (eq element 'mode-line-buffer-identification)
+                         collect 'mo-project-tab-mode-line))
 
   :config
   ;; When killing a modified buffer, show the changes
